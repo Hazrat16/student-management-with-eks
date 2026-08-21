@@ -1,6 +1,16 @@
-# Student Management with EKS — Setup Guide
+# Student Management with EKS
 
-Step-by-step commands to install tools, create an EKS cluster, deploy the two-tier app, and tear everything down so AWS stops charging.
+Two-tier Student Attendance app (frontend + MySQL) on Amazon EKS.
+
+**Repo:** [https://github.com/Hazrat16/student-management-with-eks](https://github.com/Hazrat16/student-management-with-eks)
+
+**Blog:** [I deployed my first app on EKS. Then I terminated the EC2s and AWS kept charging me.](https://www.linkedin.com/pulse/i-deployed-my-first-app-eks-terminated-ec2s-aws-kept-charging-ali-qdr2c/)
+
+---
+
+## Setup guide
+
+Step-by-step commands to install tools, create an EKS cluster, deploy the app, and tear everything down so AWS stops charging.
 
 This stack bills for more than EC2. The control plane, NAT Gateway, load balancer, volumes, and CloudFormation-owned VPC keep running until you delete the cluster — not just the instances.
 

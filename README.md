@@ -2,8 +2,6 @@
 
 Two-tier Student Attendance app (frontend + MySQL) on Amazon EKS.
 
-**Repo:** [https://github.com/Hazrat16/student-management-with-eks](https://github.com/Hazrat16/student-management-with-eks)
-
 **Blog:** [I deployed my first app on EKS. Then I terminated the EC2s and AWS kept charging me.](https://www.linkedin.com/pulse/i-deployed-my-first-app-eks-terminated-ec2s-aws-kept-charging-ali-qdr2c/)
 
 ---

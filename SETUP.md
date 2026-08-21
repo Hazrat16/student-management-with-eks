@@ -1,6 +1,8 @@
 # Student Management with EKS — Setup Guide
 
-Step-by-step commands to install tools, create an EKS cluster, and deploy the two-tier app.
+Step-by-step commands to install tools, create an EKS cluster, deploy the two-tier app, and tear everything down so AWS stops charging.
+
+This stack bills for more than EC2. The control plane, NAT Gateway, load balancer, volumes, and CloudFormation-owned VPC keep running until you delete the cluster — not just the instances.
 
 ---
 
@@ -48,6 +50,8 @@ kubectl version --client
 ```bash
 eksctl create cluster --name full-stack-cluster --region us-east-1 --node-type t3.small --nodes-min 2 --nodes-max 3
 ```
+
+This starts billing for the EKS control plane, worker nodes, NAT Gateway, and later the app load balancer. Tear it down the same day using section 10 — do not only terminate EC2 instances.
 
 Verify the cluster:
 
@@ -124,3 +128,74 @@ kubectl get pods -n two-tier-ns
 kubectl get svc -n two-tier-ns
 kubectl get all -n two-tier-ns
 ```
+
+---
+
+## 9. Costing pitfall (do not only terminate EC2)
+
+Terminating worker nodes or the jump host does **not** stop the bill.
+
+`eksctl create cluster` also creates:
+
+- EKS control plane (bills even with **zero** nodes)
+- VPC, NAT Gateway, and Elastic IP
+- CloudFormation stacks (they own that networking)
+- A LoadBalancer service = a real AWS ELB
+
+Your jump host (`eks-cp-machine`, if you used one) is separate. Cluster delete will not remove it.
+
+---
+
+## 10. Tear down (this is what actually stops charges)
+
+Do this **before** you click Terminate on the nodes.
+
+### Delete the app (removes the load balancer)
+
+```bash
+kubectl delete namespace two-tier-ns
+```
+
+Wait until **EC2 → Load Balancers** is empty. A leftover ELB can block VPC deletion.
+
+### Delete the cluster
+
+```bash
+eksctl delete cluster --name full-stack-cluster --region us-east-1 --wait
+```
+
+Wait until both `eksctl-full-stack-cluster-*` CloudFormation stacks are **deleted**, not just `DELETE_IN_PROGRESS`. That removes the control plane, node group, VPC, NAT Gateway, and NAT Elastic IP.
+
+### Terminate the jump host yourself
+
+If you used a separate EC2 box for kubectl/eksctl, terminate it in the console. `eksctl` did not create it.
+
+### Sweep leftovers in `us-east-1`
+
+Confirm these are empty/gone:
+
+1. EC2 → Load Balancers
+2. VPC → NAT Gateways (wait until **Deleted**)
+3. EC2 → Elastic IPs (release unused ones)
+4. EC2 → Volumes with status `available`
+5. EKS → Clusters
+6. CloudFormation → no `eksctl-full-stack-cluster-*` stacks
+7. VPC → no `eksctl-…` VPC (keep the default VPC)
+
+```bash
+export AWS_DEFAULT_REGION=us-east-1
+
+aws eks list-clusters
+aws ec2 describe-nat-gateways \
+  --filter Name=state,Values=available,pending,deleting \
+  --query 'NatGateways[].NatGatewayId'
+aws ec2 describe-addresses --query 'Addresses[].PublicIp'
+aws elbv2 describe-load-balancers --query 'LoadBalancers[].LoadBalancerName'
+aws ec2 describe-volumes --filters Name=status,Values=available \
+  --query 'Volumes[].VolumeId'
+aws cloudformation list-stacks \
+  --stack-status-filter CREATE_COMPLETE UPDATE_COMPLETE DELETE_FAILED \
+  --query 'StackSummaries[?contains(StackName, `eksctl`)].StackName'
+```
+
+If anything still prints, AWS is still charging for it.
